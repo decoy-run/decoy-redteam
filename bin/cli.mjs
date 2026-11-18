@@ -1213,7 +1213,6 @@ function printSummary(stories, results, servers, coverage) {
     if (coverage.serverCount >= 2) {
       status(`  ${c.dim}·${c.reset} Cross-server chains across ${coverage.serverCount} servers`);
     }
-    status(`  ${c.dim}·${c.reset} Exportable HTML report for security reviews`);
     status(`  ${c.dim}·${c.reset} Continuous red teaming on a schedule`);
     status("");
     status(`  ${c.cyan}npx decoy-redteam --team${c.reset}      Get started`);

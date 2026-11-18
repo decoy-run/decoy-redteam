@@ -110,7 +110,7 @@ machine consumer can tell it apart from a real finding.
 
 ## 🤖 Advanced AI-powered red team (paid plans)
 
-Free `decoy-redteam` runs 54 deterministic attacks plus 5 passive tool-poisoning checks. The paid tiers on [Decoy Guard](https://decoy.run/pricing) (Team $29/user/mo, Business $99/user/mo) add:
+Free `decoy-redteam` runs 54 deterministic attacks plus 5 passive tool-poisoning checks. Decoy's [paid plans](https://decoy.run/pricing) add:
 
 - **AI-adaptive attacks** — LLM-generated payloads specific to your tool schemas
 - **Encoding bypass suite** — 25+ encoding variants per injection vector
