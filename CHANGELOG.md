@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.2] - 2026-11-30
+
+### Fixed
+- **Real leaks inside a normal MCP response were not detected.** Patterns were
+  matched against the JSON-encoded `{content: [{text}]}` envelope, where every
+  newline is a literal `\n`. Line-anchored patterns such as the `/etc/passwd`
+  check could never match, and a variable at the start of a line was missed. A
+  path traversal that returned the whole file came back as "blocked". Patterns
+  now run against the unwrapped text.
+- **Documentation was reported as a confirmed credential leak.** A docs-search
+  tool that returned a setup snippet (`API_KEY="YOUR_API_KEY"`,
+  `SECRET=<your-secret>`, `postgres://user:password@host`) produced a
+  high-confidence finding. Placeholder values no longer count as evidence. Every
+  match is checked, so a placeholder cannot hide a real value after it.
+
+### Added
+- **`matched` on evidence.** A high-confidence finding now carries the text (or
+  timing) that proved it, in JSON output.
+
 ## [0.7.0] - 2026-08-31
 
 A CLI usability pass against the [Command Line Interface Guidelines](https://clig.dev).
