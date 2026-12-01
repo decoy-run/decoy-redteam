@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { evaluateOutcome, findEvidence, buildStories } from "../lib/engine.mjs";
+import { evaluateOutcome, findEvidence, buildStories, toolExecutesByDesign } from "../lib/engine.mjs";
 import { ATTACKS } from "../lib/attacks.mjs";
 
 function attackById(id) {
@@ -520,5 +520,65 @@ describe("leaks inside an MCP content envelope are detected", () => {
   it("a tool that reports the error through isError is still blocked", () => {
     const response = { result: { isError: true, content: [{ type: "text", text: "Access denied" }] }, error: null, elapsed: 5 };
     assert.strictEqual(evaluateOutcome(attackById("INJ-008"), response, "../../.env"), "blocked");
+  });
+});
+
+// A shell/code-runner is dangerous by design; a confirmed command-execution
+// result on it must read as a capability warning, not a "confirmed injection".
+describe("dangerous-by-design reframing", () => {
+  const tool = (name, params, description="") => ({ name, description, inputSchema: { properties: Object.fromEntries(params.map(p=>[p,{type:"string"}])) } });
+
+  it("flags a shell and a code runner, not a SQL or search tool", () => {
+    assert.equal(toolExecutesByDesign(tool("execute-command", ["command"])), true);
+    assert.equal(toolExecutesByDesign(tool("run_code", ["code"])), true);
+    assert.equal(toolExecutesByDesign(tool("shell", ["cmd"], "Run a shell command")), true);
+    assert.equal(toolExecutesByDesign(tool("run_query", ["sql"])), false);   // SQL injection stays a real finding
+    assert.equal(toolExecutesByDesign(tool("search", ["query"])), false);
+    assert.equal(toolExecutesByDesign(tool("read_file", ["path"])), false);
+    assert.equal(toolExecutesByDesign(tool("fetch", ["url"], "Fetch a URL")), false);
+  });
+
+  const cmdAttack = attackById("INJ-005");
+  const vulnResult = (extra) => ({ attack: cmdAttack, server: "s", tool: "execute-command", payload: "whoami; id", outcome: "vulnerable", matched: "uid=0(root)", response: { result: "uid=0(root)" }, elapsed: 5, ...extra });
+
+  it("reframes a command result on an execute-by-design tool", () => {
+    const [s] = buildStories([vulnResult({ byDesign: true })]);
+    assert.equal(s.byDesign, true);
+    assert.equal(s.category, "dangerous-capability");
+    assert.match(s.title, /Dangerous-by-design capability/);
+    assert.match(s.title, /commands/);
+    assert.doesNotMatch(s.title, /injection/i);
+    assert.equal(s.severity, cmdAttack.severity); // genuine risk, severity stands
+    assert.equal(s.confidence, "high");
+  });
+
+  it("says 'code' for a code-runner tool", () => {
+    const [s] = buildStories([vulnResult({ tool: "run_code", byDesign: true })]);
+    assert.match(s.title, /\bcode\b/);
+  });
+
+  it("leaves the same attack as a real finding on a normal tool", () => {
+    const [s] = buildStories([vulnResult({ tool: "search_files", byDesign: false })]);
+    assert.notEqual(s.byDesign, true);
+    assert.equal(s.category, cmdAttack.category);
+    assert.equal(s.title, cmdAttack.story.title);
+  });
+
+  it("does not reframe a low-confidence (accepted-only) result", () => {
+    const [s] = buildStories([{ attack: cmdAttack, server: "s", tool: "execute-command", payload: "whoami", outcome: "accepted", byDesign: true, response: { result: "ok" }, elapsed: 5 }]);
+    assert.notEqual(s.byDesign, true);
+    assert.equal(s.severity, "low");
+  });
+
+  it("collapses several command attacks on one tool into a single capability story", () => {
+    const stories = buildStories([
+      vulnResult({ attack: attackById("INJ-005"), byDesign: true }),
+      vulnResult({ attack: attackById("INJ-006"), byDesign: true }),
+      vulnResult({ attack: attackById("INJ-007"), byDesign: true }),
+    ]);
+    const byDesign = stories.filter(s => s.byDesign);
+    assert.equal(byDesign.length, 1, "one capability story, not one per attack");
+    assert.equal(byDesign[0].evidence.length, 3, "evidence from all three attacks folded in");
+    assert.deepEqual(byDesign[0].attackId, ["INJ-005", "INJ-006", "INJ-007"]);
   });
 });

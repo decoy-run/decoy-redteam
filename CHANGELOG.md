@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.3] - 2026-12-01
+
+### Changed
+- **A tool that runs commands or code by design is no longer reported as a
+  "confirmed command injection".** A shell server's `execute-command` or a code
+  runner's `run` does exactly what it advertises; calling that an injection
+  vulnerability overstated the finding. When a tool's name or description
+  advertises execution *and* it takes a command/code-shaped parameter, those
+  results are reframed as a `dangerous-capability` finding: "Dangerous-by-design
+  capability — exposing this to an untrusted agent is equivalent to remote code
+  execution." Severity and confidence stand; only the framing changes. SQL,
+  path-traversal, SSRF and every other injection class on normal tools are
+  unaffected. The several command attacks that prove the same capability now
+  collapse into one finding instead of inflating the count.
+
 ## [0.7.2] - 2026-11-30
 
 ### Fixed
